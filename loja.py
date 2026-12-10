@@ -262,6 +262,17 @@ class Pedidos:
         return len([pedido for pedido in self.__pedidos.values() if pedido.esta_aberto()])
 
 
+# Tenta montar o cliente e abrir o pedido. Se algum dado for invalido, o
+# Cpf, o Email ou o Cep levantam ValueError e o pedido e recusado.
+def abrir_pedido(pedidos, numero, montar_cliente):
+    try:
+        cliente = montar_cliente()
+    except ValueError as erro:
+        print("pedido", numero, "recusado:", erro)
+        return None
+    return pedidos.criar(numero, cliente)
+
+
 # --- o roteiro da loja (a saida tem que continuar identica) --------------------
 pedidos = Pedidos()
 
@@ -270,41 +281,28 @@ caneta = Produto("Caneta", Dinheiro(250))
 livro = Produto("Livro", Dinheiro(8950))
 fone = Produto("Fone", Dinheiro(6000))
 
+# A Ana e criada uma vez so: os pedidos 1 e 3 apontam para o MESMO objeto.
 ana = Cliente(Pessoa("Ana Souza", Cpf("12345678901"), Email("ana@mail.com")), Endereco("Rua das Flores, 10", "Sorocaba", Cep("18010000")), TipoVip())
-pedido_da_ana = pedidos.criar(1, ana)
+
+pedido_da_ana = abrir_pedido(pedidos, 1, lambda: ana)
 pedido_da_ana.adicionar(caderno, 2)
 pedido_da_ana.adicionar(caneta, 5)
 
-try:
-    bruno = Cliente(Pessoa("Bruno Lima", Cpf("123"), Email("bruno@mail.com")), Endereco("Av. Central, 200", "Votorantim", Cep("18110000")), TipoNormal())
-    pedidos.criar(2, bruno)
-except ValueError as erro:
-    print("pedido", 2, "recusado:", erro)
+abrir_pedido(pedidos, 2, lambda: Cliente(Pessoa("Bruno Lima", Cpf("123"), Email("bruno@mail.com")), Endereco("Av. Central, 200", "Votorantim", Cep("18110000")), TipoNormal()))
 
-segundo_pedido_da_ana = pedidos.criar(3, ana)
+segundo_pedido_da_ana = abrir_pedido(pedidos, 3, lambda: ana)
 segundo_pedido_da_ana.adicionar(livro, 1)
 
-try:
-    carla = Cliente(Pessoa("Carla Dias", Cpf("98765432100"), Email("carla.mail.com")), Endereco("Rua do Sol, 55", "Sorocaba", Cep("18020000")), TipoFuncionario())
-    pedidos.criar(4, carla)
-except ValueError as erro:
-    print("pedido", 4, "recusado:", erro)
+abrir_pedido(pedidos, 4, lambda: Cliente(Pessoa("Carla Dias", Cpf("98765432100"), Email("carla.mail.com")), Endereco("Rua do Sol, 55", "Sorocaba", Cep("18020000")), TipoFuncionario()))
 
-diego = Cliente(Pessoa("Diego Rocha", Cpf("11122233344"), Email("diego@mail.com")), Endereco("Rua Nova, 7", "Itu", Cep("13300000")), TipoNormal())
-pedido_do_diego = pedidos.criar(5, diego)
+pedido_do_diego = abrir_pedido(pedidos, 5, lambda: Cliente(Pessoa("Diego Rocha", Cpf("11122233344"), Email("diego@mail.com")), Endereco("Rua Nova, 7", "Itu", Cep("13300000")), TipoNormal()))
 
-eva = Cliente(Pessoa("Eva Nunes", Cpf("55566677788"), Email("eva@mail.com")), Endereco("Alameda Azul, 1", "Itu", Cep("13300001")), TipoFuncionario())
-pedido_da_eva = pedidos.criar(6, eva)
+pedido_da_eva = abrir_pedido(pedidos, 6, lambda: Cliente(Pessoa("Eva Nunes", Cpf("55566677788"), Email("eva@mail.com")), Endereco("Alameda Azul, 1", "Itu", Cep("13300001")), TipoFuncionario()))
 pedido_da_eva.adicionar(fone, 1)
 
-try:
-    fabio = Cliente(Pessoa("Fabio Costa", Cpf("99988877766"), Email("fabio@mail.com")), Endereco("Rua Velha, 3", "Itu", Cep("123")), TipoNormal())
-    pedidos.criar(7, fabio)
-except ValueError as erro:
-    print("pedido", 7, "recusado:", erro)
+abrir_pedido(pedidos, 7, lambda: Cliente(Pessoa("Fabio Costa", Cpf("99988877766"), Email("fabio@mail.com")), Endereco("Rua Velha, 3", "Itu", Cep("123")), TipoNormal()))
 
-gil = Cliente(Pessoa("Gil Alves", Cpf("44455566677"), Email("gil@mail.com")), Endereco("Rua do Meio, 9", "Sorocaba", Cep("18030000")), TipoNormal())
-pedido_do_gil = pedidos.criar(8, gil)
+pedido_do_gil = abrir_pedido(pedidos, 8, lambda: Cliente(Pessoa("Gil Alves", Cpf("44455566677"), Email("gil@mail.com")), Endereco("Rua do Meio, 9", "Sorocaba", Cep("18030000")), TipoNormal()))
 pedido_do_gil.adicionar(fone, 2)
 
 print("pagar 1:", pedido_da_ana.pagar())
