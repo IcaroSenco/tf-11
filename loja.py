@@ -94,22 +94,37 @@ class Endereco:
         return self.__cidade
 
 
+# Responsabilidade: dar o desconto do cliente normal (nenhum).
+# Os tres tipos tem o mesmo metodo, cada um com a sua regra (polimorfismo):
+# no lugar do if/elif sobre uma letra, o objeto certo responde.
+class TipoNormal:
+    def desconto_sobre(self, valor):
+        return Dinheiro(0)
+
+
+# Responsabilidade: dar o desconto do cliente vip (10%).
+class TipoVip:
+    def desconto_sobre(self, valor):
+        return valor.percentual(10)
+
+
+# Responsabilidade: dar o desconto do funcionario (20%).
+class TipoFuncionario:
+    def desconto_sobre(self, valor):
+        return valor.percentual(20)
+
+
 # Responsabilidade: juntar a pessoa, o endereco e o tipo do cliente, e
 # responder pelo desconto que esse tipo de cliente ganha.
 class Cliente:
     def __init__(self, pessoa, endereco, tipo):
         self.__pessoa = pessoa
         self.__endereco = endereco
-        self.__tipo = tipo    # "N" normal, "V" vip, "F" funcionario
+        self.__tipo = tipo    # TipoNormal, TipoVip ou TipoFuncionario
 
+    # Nao decide nada: so repassa para o tipo, que sabe a propria regra.
     def desconto_sobre(self, valor):
-        if self.__tipo == "V":
-            desconto = valor.percentual(10)
-        elif self.__tipo == "F":
-            desconto = valor.percentual(20)
-        else:
-            desconto = Dinheiro(0)
-        return desconto
+        return self.__tipo.desconto_sobre(valor)
 
     # Cada objeto responde pelo seu pedaco: a pessoa diz o nome e o
     # endereco diz a cidade. Ninguem atravessa dois objetos de uma vez.
@@ -177,22 +192,21 @@ class Pedido:
     def adicionar(self, produto, quantidade):
         self.__itens.adicionar(ItemDoPedido(produto, quantidade))
 
+    # Fail first: trata primeiro os casos em que nao pode pagar e sai cedo.
     def pagar(self):
-        if self.__status.esta_aberto():
-            if not self.__itens.esta_vazia():
-                self.__status = Status("P")
-                return True
-            else:
-                return False
-        else:
+        if not self.__status.esta_aberto():
             return False
+        if self.__itens.esta_vazia():
+            return False
+        self.__status = Status("P")
+        return True
 
+    # So cancela pedido aberto; qualquer outro caso sai cedo com False.
     def cancelar(self):
-        if self.__status.esta_aberto():
-            self.__status = Status("C")
-            return True
-        else:
+        if not self.__status.esta_aberto():
             return False
+        self.__status = Status("C")
+        return True
 
     def esta_aberto(self):
         return self.__status.esta_aberto()
@@ -208,10 +222,15 @@ class Pedido:
         print("Pedido", numero, "-", self.__cliente)
         print("  status:", self.__status)
         self.__itens.imprimir()
-        if not self.__itens.esta_vazia():
-            total = self.__itens.calcular_total()
-            desconto = self.__cliente.desconto_sobre(total)
-            print("  total:", total, "| desconto:", desconto, "| a pagar:", total.subtrair(desconto))
+        self.__imprimir_totais()
+
+    # Pedido sem item nao tem linha de total: sai cedo.
+    def __imprimir_totais(self):
+        if self.__itens.esta_vazia():
+            return
+        total = self.__itens.calcular_total()
+        desconto = self.__cliente.desconto_sobre(total)
+        print("  total:", total, "| desconto:", desconto, "| a pagar:", total.subtrair(desconto))
 
 
 # Responsabilidade: cuidar de todos os pedidos da loja, guardados num
@@ -229,19 +248,18 @@ class Pedidos:
         for numero, pedido in self.__pedidos.items():
             pedido.imprimir(numero)
 
+    # Um nivel so: o filtro dos pagos foi extraido para outro metodo.
     def calcular_arrecadado(self):
         total = Dinheiro(0)
-        for pedido in self.__pedidos.values():
-            if pedido.esta_pago():
-                total = total.somar(pedido.calcular_valor_a_pagar())
+        for pedido in self.__pedidos_pagos():
+            total = total.somar(pedido.calcular_valor_a_pagar())
         return total
 
+    def __pedidos_pagos(self):
+        return [pedido for pedido in self.__pedidos.values() if pedido.esta_pago()]
+
     def contar_abertos(self):
-        quantidade = 0
-        for pedido in self.__pedidos.values():
-            if pedido.esta_aberto():
-                quantidade = quantidade + 1
-        return quantidade
+        return len([pedido for pedido in self.__pedidos.values() if pedido.esta_aberto()])
 
 
 # --- o roteiro da loja (a saida tem que continuar identica) --------------------
@@ -252,13 +270,13 @@ caneta = Produto("Caneta", Dinheiro(250))
 livro = Produto("Livro", Dinheiro(8950))
 fone = Produto("Fone", Dinheiro(6000))
 
-ana = Cliente(Pessoa("Ana Souza", Cpf("12345678901"), Email("ana@mail.com")), Endereco("Rua das Flores, 10", "Sorocaba", Cep("18010000")), "V")
+ana = Cliente(Pessoa("Ana Souza", Cpf("12345678901"), Email("ana@mail.com")), Endereco("Rua das Flores, 10", "Sorocaba", Cep("18010000")), TipoVip())
 pedido_da_ana = pedidos.criar(1, ana)
 pedido_da_ana.adicionar(caderno, 2)
 pedido_da_ana.adicionar(caneta, 5)
 
 try:
-    bruno = Cliente(Pessoa("Bruno Lima", Cpf("123"), Email("bruno@mail.com")), Endereco("Av. Central, 200", "Votorantim", Cep("18110000")), "N")
+    bruno = Cliente(Pessoa("Bruno Lima", Cpf("123"), Email("bruno@mail.com")), Endereco("Av. Central, 200", "Votorantim", Cep("18110000")), TipoNormal())
     pedidos.criar(2, bruno)
 except ValueError as erro:
     print("pedido", 2, "recusado:", erro)
@@ -267,25 +285,25 @@ segundo_pedido_da_ana = pedidos.criar(3, ana)
 segundo_pedido_da_ana.adicionar(livro, 1)
 
 try:
-    carla = Cliente(Pessoa("Carla Dias", Cpf("98765432100"), Email("carla.mail.com")), Endereco("Rua do Sol, 55", "Sorocaba", Cep("18020000")), "F")
+    carla = Cliente(Pessoa("Carla Dias", Cpf("98765432100"), Email("carla.mail.com")), Endereco("Rua do Sol, 55", "Sorocaba", Cep("18020000")), TipoFuncionario())
     pedidos.criar(4, carla)
 except ValueError as erro:
     print("pedido", 4, "recusado:", erro)
 
-diego = Cliente(Pessoa("Diego Rocha", Cpf("11122233344"), Email("diego@mail.com")), Endereco("Rua Nova, 7", "Itu", Cep("13300000")), "N")
+diego = Cliente(Pessoa("Diego Rocha", Cpf("11122233344"), Email("diego@mail.com")), Endereco("Rua Nova, 7", "Itu", Cep("13300000")), TipoNormal())
 pedido_do_diego = pedidos.criar(5, diego)
 
-eva = Cliente(Pessoa("Eva Nunes", Cpf("55566677788"), Email("eva@mail.com")), Endereco("Alameda Azul, 1", "Itu", Cep("13300001")), "F")
+eva = Cliente(Pessoa("Eva Nunes", Cpf("55566677788"), Email("eva@mail.com")), Endereco("Alameda Azul, 1", "Itu", Cep("13300001")), TipoFuncionario())
 pedido_da_eva = pedidos.criar(6, eva)
 pedido_da_eva.adicionar(fone, 1)
 
 try:
-    fabio = Cliente(Pessoa("Fabio Costa", Cpf("99988877766"), Email("fabio@mail.com")), Endereco("Rua Velha, 3", "Itu", Cep("123")), "N")
+    fabio = Cliente(Pessoa("Fabio Costa", Cpf("99988877766"), Email("fabio@mail.com")), Endereco("Rua Velha, 3", "Itu", Cep("123")), TipoNormal())
     pedidos.criar(7, fabio)
 except ValueError as erro:
     print("pedido", 7, "recusado:", erro)
 
-gil = Cliente(Pessoa("Gil Alves", Cpf("44455566677"), Email("gil@mail.com")), Endereco("Rua do Meio, 9", "Sorocaba", Cep("18030000")), "N")
+gil = Cliente(Pessoa("Gil Alves", Cpf("44455566677"), Email("gil@mail.com")), Endereco("Rua do Meio, 9", "Sorocaba", Cep("18030000")), TipoNormal())
 pedido_do_gil = pedidos.criar(8, gil)
 pedido_do_gil.adicionar(fone, 2)
 
