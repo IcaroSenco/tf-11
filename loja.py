@@ -70,15 +70,28 @@ class Status:
         return Status.DESCRICOES[self._codigo]
 
 
-# Responsabilidade: guardar os dados de UM cliente, num lugar so.
-class Cliente:
-    def __init__(self, nome, cpf, email, rua, cidade, cep, tipo):
+# Responsabilidade: dizer QUEM e a pessoa (nome, cpf e email).
+class Pessoa:
+    def __init__(self, nome, cpf, email):
         self.nome = nome
         self.cpf = cpf
         self.email = email
+
+
+# Responsabilidade: dizer ONDE a pessoa mora (rua, cidade e cep).
+class Endereco:
+    def __init__(self, rua, cidade, cep):
         self.rua = rua
         self.cidade = cidade
         self.cep = cep
+
+
+# Responsabilidade: juntar a pessoa, o endereco e o tipo do cliente.
+# Os pedidos apontam para ele, em vez de copiar os dados.
+class Cliente:
+    def __init__(self, pessoa, endereco, tipo):
+        self.pessoa = pessoa
+        self.endereco = endereco
         self.tipo = tipo      # tipo do cliente: "N" normal, "V" vip, "F" funcionario
 
 
@@ -146,7 +159,7 @@ class Pedidos:
 
     def imprimir_relatorio(self):
         for numero, pedido in self._pedidos.items():
-            print("Pedido", numero, "-", pedido.cliente.nome, "-", pedido.cliente.cidade)
+            print("Pedido", numero, "-", pedido.cliente.pessoa.nome, "-", pedido.cliente.endereco.cidade)
             print("  status:", pedido.get_status().descrever())
             pedido.itens.imprimir()
             if not pedido.itens.esta_vazia():
@@ -211,13 +224,13 @@ livro = Produto("Livro", Dinheiro(8950))
 fone = Produto("Fone", Dinheiro(6000))
 
 # Os dados invalidos agora estouram na criacao do Cpf, do Email ou do Cep.
-ana = Cliente("Ana Souza", Cpf("12345678901"), Email("ana@mail.com"), "Rua das Flores, 10", "Sorocaba", Cep("18010000"), "V")
+ana = Cliente(Pessoa("Ana Souza", Cpf("12345678901"), Email("ana@mail.com")), Endereco("Rua das Flores, 10", "Sorocaba", Cep("18010000")), "V")
 pedido_da_ana = pedidos.criar(1, ana)
 pedido_da_ana.itens.adicionar(ItemDoPedido(caderno, 2))
 pedido_da_ana.itens.adicionar(ItemDoPedido(caneta, 5))
 
 try:
-    bruno = Cliente("Bruno Lima", Cpf("123"), Email("bruno@mail.com"), "Av. Central, 200", "Votorantim", Cep("18110000"), "N")
+    bruno = Cliente(Pessoa("Bruno Lima", Cpf("123"), Email("bruno@mail.com")), Endereco("Av. Central, 200", "Votorantim", Cep("18110000")), "N")
     pedidos.criar(2, bruno)
 except ValueError as erro:
     print("pedido", 2, "recusado:", erro)
@@ -226,25 +239,25 @@ segundo_pedido_da_ana = pedidos.criar(3, ana)
 segundo_pedido_da_ana.itens.adicionar(ItemDoPedido(livro, 1))
 
 try:
-    carla = Cliente("Carla Dias", Cpf("98765432100"), Email("carla.mail.com"), "Rua do Sol, 55", "Sorocaba", Cep("18020000"), "F")
+    carla = Cliente(Pessoa("Carla Dias", Cpf("98765432100"), Email("carla.mail.com")), Endereco("Rua do Sol, 55", "Sorocaba", Cep("18020000")), "F")
     pedidos.criar(4, carla)
 except ValueError as erro:
     print("pedido", 4, "recusado:", erro)
 
-diego = Cliente("Diego Rocha", Cpf("11122233344"), Email("diego@mail.com"), "Rua Nova, 7", "Itu", Cep("13300000"), "N")
+diego = Cliente(Pessoa("Diego Rocha", Cpf("11122233344"), Email("diego@mail.com")), Endereco("Rua Nova, 7", "Itu", Cep("13300000")), "N")
 pedido_do_diego = pedidos.criar(5, diego)
 
-eva = Cliente("Eva Nunes", Cpf("55566677788"), Email("eva@mail.com"), "Alameda Azul, 1", "Itu", Cep("13300001"), "F")
+eva = Cliente(Pessoa("Eva Nunes", Cpf("55566677788"), Email("eva@mail.com")), Endereco("Alameda Azul, 1", "Itu", Cep("13300001")), "F")
 pedido_da_eva = pedidos.criar(6, eva)
 pedido_da_eva.itens.adicionar(ItemDoPedido(fone, 1))
 
 try:
-    fabio = Cliente("Fabio Costa", Cpf("99988877766"), Email("fabio@mail.com"), "Rua Velha, 3", "Itu", Cep("123"), "N")
+    fabio = Cliente(Pessoa("Fabio Costa", Cpf("99988877766"), Email("fabio@mail.com")), Endereco("Rua Velha, 3", "Itu", Cep("123")), "N")
     pedidos.criar(7, fabio)
 except ValueError as erro:
     print("pedido", 7, "recusado:", erro)
 
-gil = Cliente("Gil Alves", Cpf("44455566677"), Email("gil@mail.com"), "Rua do Meio, 9", "Sorocaba", Cep("18030000"), "N")
+gil = Cliente(Pessoa("Gil Alves", Cpf("44455566677"), Email("gil@mail.com")), Endereco("Rua do Meio, 9", "Sorocaba", Cep("18030000")), "N")
 pedido_do_gil = pedidos.criar(8, gil)
 pedido_do_gil.itens.adicionar(ItemDoPedido(fone, 2))
 
