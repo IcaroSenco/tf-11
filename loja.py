@@ -5,8 +5,75 @@
 pedidos = []                  # todos os pedidos da loja: lista solta, global
 
 
+# Responsabilidade: garantir que um CPF tem 11 caracteres. Um Cpf invalido
+# nem chega a existir: o erro aparece na hora em que alguem tenta criar.
+class Cpf:
+    def __init__(self, numero):
+        if len(numero) != 11:
+            raise ValueError("cpf invalido")
+        self._numero = numero
+
+
+# Responsabilidade: garantir que um email nao e vazio e tem "@".
+class Email:
+    def __init__(self, endereco):
+        if len(endereco) == 0:
+            raise ValueError("email vazio")
+        if "@" not in endereco:
+            raise ValueError("email invalido")
+        self._endereco = endereco
+
+
+# Responsabilidade: garantir que um CEP tem 8 caracteres.
+class Cep:
+    def __init__(self, numero):
+        if len(numero) != 8:
+            raise ValueError("cep invalido")
+        self._numero = numero
+
+
+# Responsabilidade: fazer conta de dinheiro sem erro de arredondamento.
+# Guarda CENTAVOS inteiros, porque float erra (0.1 + 0.2 nao da 0.3).
+class Dinheiro:
+    def __init__(self, centavos):
+        self._centavos = centavos
+
+    def somar(self, outro):
+        return Dinheiro(self._centavos + outro._centavos)
+
+    def subtrair(self, outro):
+        return Dinheiro(self._centavos - outro._centavos)
+
+    def multiplicar(self, quantidade):
+        return Dinheiro(self._centavos * quantidade)
+
+    def percentual(self, porcentagem):
+        return Dinheiro(round(self._centavos * porcentagem / 100))
+
+    def __str__(self):
+        reais = self._centavos // 100
+        centavos = self._centavos % 100
+        return "R$ " + str(reais) + "." + str(centavos).zfill(2)
+
+
+# Responsabilidade: saber em que situacao o pedido esta e como isso se descreve.
+class Status:
+    DESCRICOES = {"A": "aberto", "P": "pago", "C": "cancelado"}
+
+    def __init__(self, codigo):
+        self._codigo = codigo
+
+    def esta_aberto(self):
+        return self._codigo == "A"
+
+    def esta_pago(self):
+        return self._codigo == "P"
+
+    def descrever(self):
+        return Status.DESCRICOES[self._codigo]
+
+
 # Responsabilidade: guardar os dados de UM cliente, num lugar so.
-# Os pedidos apontam para ele, em vez de copiar nome, cpf e endereco.
 class Cliente:
     def __init__(self, nome, cpf, email, rua, cidade, cep, tipo):
         self.nome = nome
@@ -37,8 +104,8 @@ class Pedido:
     def __init__(self, numero, cliente):
         self.numero = numero
         self.cliente = cliente
-        self.itens = []       # lista de ItemDoPedido
-        self.status = "A"     # A = aberto, P = pago, C = cancelado
+        self.itens = []
+        self.status = Status("A")
 
     def get_status(self):
         return self.status
@@ -47,31 +114,10 @@ class Pedido:
         self.status = novo_status
 
 
-def validar(cliente):
-    if len(cliente.email) > 0:
-        if "@" in cliente.email:
-            if len(cliente.cpf) == 11:
-                if len(cliente.cep) == 8:
-                    return "ok"
-                else:
-                    return "cep invalido"
-            else:
-                return "cpf invalido"
-        else:
-            return "email invalido"
-    else:
-        return "email vazio"
-
-
 def novo_pedido(numero, cliente):
-    resultado = validar(cliente)
-    if resultado != "ok":
-        print("pedido", numero, "recusado:", resultado)
-        return None
-    else:
-        pedido = Pedido(numero, cliente)
-        pedidos.append(pedido)
-        return pedido
+    pedido = Pedido(numero, cliente)
+    pedidos.append(pedido)
+    return pedido
 
 
 def adicionar_item(pedido, produto, quantidade):
@@ -79,30 +125,31 @@ def adicionar_item(pedido, produto, quantidade):
 
 
 def calcular_total(pedido):
-    total = 0
+    total = Dinheiro(0)
     for item in pedido.itens:
-        total = total + item.quantidade * item.produto.preco
+        total = total.somar(item.produto.preco.multiplicar(item.quantidade))
     return total
 
 
 def calcular_desconto(tipo, total):
     if tipo == "V":
-        desconto = total * 0.10
+        desconto = total.percentual(10)
     elif tipo == "F":
-        desconto = total * 0.20
+        desconto = total.percentual(20)
     else:
-        desconto = 0
+        desconto = Dinheiro(0)
     return desconto
 
 
 def calcular_valor_a_pagar(pedido):
-    return calcular_total(pedido) - calcular_desconto(pedido.cliente.tipo, calcular_total(pedido))
+    total = calcular_total(pedido)
+    return total.subtrair(calcular_desconto(pedido.cliente.tipo, total))
 
 
 def pagar(pedido):
-    if pedido.get_status() == "A":
+    if pedido.get_status().esta_aberto():
         if len(pedido.itens) > 0:
-            pedido.set_status("P")
+            pedido.set_status(Status("P"))
             return True
         else:
             return False
@@ -111,82 +158,81 @@ def pagar(pedido):
 
 
 def cancelar(pedido):
-    if pedido.get_status() == "A":
-        pedido.set_status("C")
+    if pedido.get_status().esta_aberto():
+        pedido.set_status(Status("C"))
         return True
     else:
         return False
 
 
-def descrever_status(status):
-    if status == "A":
-        return "aberto"
-    elif status == "P":
-        return "pago"
-    else:
-        return "cancelado"
-
-
 def relatorio():
     for pedido in pedidos:
         print("Pedido", pedido.numero, "-", pedido.cliente.nome, "-", pedido.cliente.cidade)
-        print("  status:", descrever_status(pedido.get_status()))
+        print("  status:", pedido.get_status().descrever())
         for item in pedido.itens:
-            print("  ", item.quantidade, "x", item.produto.nome, "= R$ %.2f" % (item.quantidade * item.produto.preco))
+            print("  ", item.quantidade, "x", item.produto.nome, "=", item.produto.preco.multiplicar(item.quantidade))
         if len(pedido.itens) > 0:
             total = calcular_total(pedido)
-            print("  total: R$ %.2f | desconto: R$ %.2f | a pagar: R$ %.2f" % (total, calcular_desconto(pedido.cliente.tipo, total), calcular_valor_a_pagar(pedido)))
+            print("  total:", total, "| desconto:", calcular_desconto(pedido.cliente.tipo, total), "| a pagar:", calcular_valor_a_pagar(pedido))
 
 
 def calcular_arrecadado():
-    total = 0
+    total = Dinheiro(0)
     for pedido in pedidos:
-        if pedido.get_status() == "P":
-            total = total + calcular_valor_a_pagar(pedido)
+        if pedido.get_status().esta_pago():
+            total = total.somar(calcular_valor_a_pagar(pedido))
     return total
 
 
 def contar_abertos():
     quantidade = 0
     for pedido in pedidos:
-        if pedido.get_status() == "A":
+        if pedido.get_status().esta_aberto():
             quantidade = quantidade + 1
     return quantidade
 
 
 # --- o roteiro da loja (a saida tem que continuar identica) --------------------
-# Cada cliente e cada produto sao criados UMA vez so.
-ana = Cliente("Ana Souza", "12345678901", "ana@mail.com", "Rua das Flores, 10", "Sorocaba", "18010000", "V")
-bruno = Cliente("Bruno Lima", "123", "bruno@mail.com", "Av. Central, 200", "Votorantim", "18110000", "N")
-carla = Cliente("Carla Dias", "98765432100", "carla.mail.com", "Rua do Sol, 55", "Sorocaba", "18020000", "F")
-diego = Cliente("Diego Rocha", "11122233344", "diego@mail.com", "Rua Nova, 7", "Itu", "13300000", "N")
-eva = Cliente("Eva Nunes", "55566677788", "eva@mail.com", "Alameda Azul, 1", "Itu", "13300001", "F")
-fabio = Cliente("Fabio Costa", "99988877766", "fabio@mail.com", "Rua Velha, 3", "Itu", "123", "N")
-gil = Cliente("Gil Alves", "44455566677", "gil@mail.com", "Rua do Meio, 9", "Sorocaba", "18030000", "N")
+caderno = Produto("Caderno", Dinheiro(1550))
+caneta = Produto("Caneta", Dinheiro(250))
+livro = Produto("Livro", Dinheiro(8950))
+fone = Produto("Fone", Dinheiro(6000))
 
-caderno = Produto("Caderno", 15.5)
-caneta = Produto("Caneta", 2.5)
-livro = Produto("Livro", 89.5)
-fone = Produto("Fone", 60.0)
-
+# Os dados invalidos agora estouram na criacao do Cpf, do Email ou do Cep.
+ana = Cliente("Ana Souza", Cpf("12345678901"), Email("ana@mail.com"), "Rua das Flores, 10", "Sorocaba", Cep("18010000"), "V")
 pedido_da_ana = novo_pedido(1, ana)
 adicionar_item(pedido_da_ana, caderno, 2)
 adicionar_item(pedido_da_ana, caneta, 5)
 
-novo_pedido(2, bruno)
+try:
+    bruno = Cliente("Bruno Lima", Cpf("123"), Email("bruno@mail.com"), "Av. Central, 200", "Votorantim", Cep("18110000"), "N")
+    novo_pedido(2, bruno)
+except ValueError as erro:
+    print("pedido", 2, "recusado:", erro)
 
 segundo_pedido_da_ana = novo_pedido(3, ana)
 adicionar_item(segundo_pedido_da_ana, livro, 1)
 
-novo_pedido(4, carla)
+try:
+    carla = Cliente("Carla Dias", Cpf("98765432100"), Email("carla.mail.com"), "Rua do Sol, 55", "Sorocaba", Cep("18020000"), "F")
+    novo_pedido(4, carla)
+except ValueError as erro:
+    print("pedido", 4, "recusado:", erro)
 
+diego = Cliente("Diego Rocha", Cpf("11122233344"), Email("diego@mail.com"), "Rua Nova, 7", "Itu", Cep("13300000"), "N")
 pedido_do_diego = novo_pedido(5, diego)
 
+eva = Cliente("Eva Nunes", Cpf("55566677788"), Email("eva@mail.com"), "Alameda Azul, 1", "Itu", Cep("13300001"), "F")
 pedido_da_eva = novo_pedido(6, eva)
 adicionar_item(pedido_da_eva, fone, 1)
 
-novo_pedido(7, fabio)
+try:
+    fabio = Cliente("Fabio Costa", Cpf("99988877766"), Email("fabio@mail.com"), "Rua Velha, 3", "Itu", Cep("123"), "N")
+    novo_pedido(7, fabio)
+except ValueError as erro:
+    print("pedido", 7, "recusado:", erro)
 
+gil = Cliente("Gil Alves", Cpf("44455566677"), Email("gil@mail.com"), "Rua do Meio, 9", "Sorocaba", Cep("18030000"), "N")
 pedido_do_gil = novo_pedido(8, gil)
 adicionar_item(pedido_do_gil, fone, 2)
 
@@ -198,5 +244,5 @@ print("cancelar 5:", cancelar(pedido_do_diego))
 print("cancelar 1:", cancelar(pedido_da_ana))
 
 relatorio()
-print("arrecadado: R$ %.2f" % calcular_arrecadado())
+print("arrecadado:", calcular_arrecadado())
 print("abertos:", contar_abertos())
